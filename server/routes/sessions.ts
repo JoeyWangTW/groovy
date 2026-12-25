@@ -4,12 +4,14 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {
   createSession,
+  getDance,
   getSession,
   getAllSessions,
   deleteSession,
   deleteAllSessions,
   getSessionsDiskUsage,
 } from '../db.ts'
+import { removeSessionFiles, sendMedia } from '../files.ts'
 
 const DATA_DIR = process.env.DATA_DIR || path.join(process.cwd(), 'data')
 
@@ -59,6 +61,12 @@ router.post('/', upload.fields([
   if (isNaN(parsedDanceId) || isNaN(parsedScore)) {
     for (const f of uploadedFiles) fs.unlinkSync(f.path)
     res.status(400).json({ error: 'Invalid danceId or score' })
+    return
+  }
+
+  if (!getDance(parsedDanceId)) {
+    for (const f of uploadedFiles) fs.unlinkSync(f.path)
+    res.status(404).json({ error: 'Dance not found' })
     return
   }
 
@@ -131,31 +139,7 @@ router.get('/:id/video', (req, res) => {
     res.status(404).json({ error: 'Video not found' }); return
   }
 
-  const stat = fs.statSync(session.videoPath)
-  const fileSize = stat.size
-  const range = req.headers.range
-
-  if (range) {
-    const parts = range.replace(/bytes=/, '').split('-')
-    const start = parseInt(parts[0], 10)
-    const end = parts[1] ? parseInt(parts[1], 10) : fileSize - 1
-    const chunkSize = end - start + 1
-
-    res.writeHead(206, {
-      'Content-Range': `bytes ${start}-${end}/${fileSize}`,
-      'Accept-Ranges': 'bytes',
-      'Content-Length': chunkSize,
-      'Content-Type': 'video/webm',
-    })
-    fs.createReadStream(session.videoPath, { start, end }).pipe(res)
-  } else {
-    res.writeHead(200, {
-      'Content-Length': fileSize,
-      'Content-Type': 'video/webm',
-      'Accept-Ranges': 'bytes',
-    })
-    fs.createReadStream(session.videoPath).pipe(res)
-  }
+  sendMedia(res, session.videoPath, 'video/webm')
 })
 
 // Serve session poses JSON
@@ -181,19 +165,7 @@ router.delete('/:id', (req, res) => {
   const session = getSession(id)
   if (!session) { res.status(404).json({ error: 'Session not found' }); return }
 
-  // Remove files
-  for (const filePath of [session.videoPath, session.posesPath]) {
-    if (filePath && fs.existsSync(filePath)) {
-      fs.unlinkSync(filePath)
-    }
-  }
-
-  // Remove session directory if empty
-  if (session.videoPath || session.posesPath) {
-    const dir = path.dirname(session.videoPath || session.posesPath!)
-    try { fs.rmdirSync(dir) } catch { /* not empty or doesn't exist */ }
-  }
-
+  removeSessionFiles(session)
   deleteSession(id)
   res.status(204).send()
 })
@@ -202,18 +174,7 @@ router.delete('/:id', (req, res) => {
 router.delete('/', (_req, res) => {
   const sessions = getAllSessions()
 
-  // Clean up all session files
-  for (const session of sessions) {
-    for (const filePath of [session.videoPath, session.posesPath]) {
-      if (filePath && fs.existsSync(filePath)) {
-        fs.unlinkSync(filePath)
-      }
-    }
-    if (session.videoPath || session.posesPath) {
-      const dir = path.dirname(session.videoPath || session.posesPath!)
-      try { fs.rmdirSync(dir) } catch { /* ignore */ }
-    }
-  }
+  for (const session of sessions) removeSessionFiles(session)
 
   const count = deleteAllSessions()
   res.json({ deleted: count })

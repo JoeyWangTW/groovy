@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-03-15
+**Last updated:** 2026-12-24
 
 **Current state:** Phase 7 - UX Polish & Practice Mode Redesign
 
@@ -89,6 +89,12 @@ Three-layer defense against inflated scores (absent/still users getting "Perfect
 ### Threshold Adjustments
 - Perfect: 0.85 → 0.80, Good: 0.65 → 0.55
 - Rank thresholds: S ≥75%, A ≥55%, B ≥35%
+
+## Server File Handling (COMPLETE - 2026-12-24)
+
+- Deleting a dance removes its session recordings from disk
+- Session uploads for unknown dances are rejected and discarded
+- Media routes handle all Range request forms
 
 ## Known Bugs
 

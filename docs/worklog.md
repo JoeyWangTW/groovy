@@ -146,3 +146,10 @@
 - Updated inbox.md with all CEO action items
 - Updated CLAUDE.md with new tech stack entries (backend, recording, visual regression)
 - Total stories: 12 complete (Phase 0) + 23 new = 35 total
+
+## 2026-12-24 - Clean up session recordings, fix Range handling
+
+- Deleting a dance now also deletes the webcam recordings and pose files of its sessions (previously orphaned on disk)
+- `POST /api/sessions` returns 404 for an unknown dance and discards the upload, instead of a 500 that kept the files
+- Media routes use Express `sendFile`, so suffix and out-of-bounds Range requests no longer drop the connection
+- Added `tests/unit/server/media-files.test.ts`
